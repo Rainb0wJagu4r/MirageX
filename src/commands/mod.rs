@@ -1413,6 +1413,19 @@ pub fn open_external_url_cmd(url: String) -> Result<(), String> {
         return Err("Solo se permiten URLs seguras con protocolo http o https".into());
     }
 
+    // Strict validation of URL characters to prevent command injection and shell escapes
+    if !url.chars().all(|c| {
+        c.is_ascii_alphanumeric()
+            || matches!(c, ':' | '/' | '?' | '#' | '[' | ']' | '@' | '!' | '$' | '\'' | '(' | ')' | '*' | '+' | ',' | ';' | '=' | '-' | '_' | '.' | '~' | '%')
+    }) {
+        return Err("La URL contiene caracteres inválidos".into());
+    }
+
+    // Reject metacharacters that can trigger shell evaluation or argument injection
+    if url.contains('&') || url.contains('|') || url.contains('^') || url.contains('`') || url.contains('"') || url.contains('\r') || url.contains('\n') || url.contains('\\') {
+        return Err("La URL contiene caracteres no permitidos".into());
+    }
+
     #[cfg(target_os = "macos")]
     {
         std::process::Command::new("open")
@@ -1423,11 +1436,9 @@ pub fn open_external_url_cmd(url: String) -> Result<(), String> {
 
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        std::process::Command::new("cmd")
-            .args(&["/c", "start", "", &url])
-            .creation_flags(CREATE_NO_WINDOW)
+        // Use rundll32 FileProtocolHandler to open URL safely without spawning cmd.exe shell
+        std::process::Command::new("rundll32")
+            .args(&["url.dll,FileProtocolHandler", &url])
             .spawn()
             .map_err(|e| e.to_string())?;
     }
