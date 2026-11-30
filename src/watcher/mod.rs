@@ -113,13 +113,29 @@ fn get_manager() -> &'static Arc<Mutex<WatcherManager>> {
     })
 }
 
+fn sanitize_for_notification(input: &str) -> String {
+    // Strip control characters and command injection delimiters (quotes, backslashes, newlines, shell metachars)
+    input
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(*c, ' ' | '.' | '_' | '-' | ':' | '/' | '(' | ')' | '!' | '?'))
+        .collect()
+}
+
+fn sanitize_log_str(input: &str) -> String {
+    // Strip CRLF to prevent log injection
+    input.replace(['\r', '\n'], " ")
+}
+
 fn notify_desktop(title: &str, message: &str) {
+    let clean_title = sanitize_for_notification(title);
+    let clean_message = sanitize_for_notification(message);
+
     #[cfg(target_os = "macos")]
     {
         let script = format!(
             r#"display notification "{}" with title "{}" sound name "default""#,
-            message.replace('"', "\\\""),
-            title.replace('"', "\\\"")
+            clean_message,
+            clean_title
         );
         let _ = std::process::Command::new("osascript")
             .args(["-e", &script])
@@ -130,8 +146,8 @@ fn notify_desktop(title: &str, message: &str) {
     {
         let script = format!(
             r#"[reflection.assembly]::loadwithpartialname('System.Windows.Forms') | Out-Null; $n = new-object system.windows.forms.notifyicon; $n.icon = [System.Drawing.SystemIcons]::Information; $n.visible = $true; $n.showballoontip(8, '{}', '{}', [system.windows.forms.tooltipicon]::Info)"#,
-            title.replace('\'', "''"),
-            message.replace('\'', "''")
+            clean_title,
+            clean_message
         );
         let _ = std::process::Command::new("powershell")
             .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
@@ -141,7 +157,7 @@ fn notify_desktop(title: &str, message: &str) {
     #[cfg(target_os = "linux")]
     {
         let _ = std::process::Command::new("notify-send")
-            .args([title, message, "-i", "security-high"])
+            .args([&clean_title, &clean_message, "-i", "security-high"])
             .output();
     }
 }
@@ -343,23 +359,40 @@ pub fn start_folder_watcher(mut config: WatcherConfig) -> Result<String, String>
                         if *prev_size == size {
                             if first_seen.elapsed() >= Duration::from_millis(250) {
                             // File is stable! Proceed with auto-encryption
-                            let out_file_name = if name_fuzzing {
+                            let raw_out_name = if name_fuzzing {
                                 crate::commands::compute_fuzzed_filename(&file_name)
                             } else {
                                 format!("{}.wraith", file_name)
                             };
-                            let target_dest_dir = if recursive {
+                            // Mitigate path traversal: strip any path prefixes or directory traversal sequences
+                            let safe_out_filename = Path::new(&raw_out_name)
+                                .file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .to_string();
+
+                            let mut clean_rel_parent = PathBuf::new();
+                            if recursive {
                                 if let Some(parent) = Path::new(&rel_path).parent() {
-                                    out_p.join(parent)
-                                } else {
-                                    out_p.clone()
+                                    for comp in parent.components() {
+                                        if let std::path::Component::Normal(c) = comp {
+                                            clean_rel_parent.push(c);
+                                        }
+                                    }
                                 }
-                            } else {
-                                out_p.clone()
-                            };
+                            }
+                            let target_dest_dir = out_p.join(clean_rel_parent);
+
+                            // Ensure target destination strictly stays inside out_p
+                            if !target_dest_dir.starts_with(&out_p) {
+                                continue;
+                            }
 
                             let _ = fs::create_dir_all(&target_dest_dir);
-                            let dest_path = target_dest_dir.join(&out_file_name);
+                            let dest_path = target_dest_dir.join(&safe_out_filename);
+                            if !dest_path.starts_with(&out_p) {
+                                continue;
+                            }
 
                             // Calculate sha256 for audit
                             let sha256_hash = compute_file_sha256(&path).unwrap_or_else(|| "0000".into());
@@ -408,11 +441,16 @@ pub fn start_folder_watcher(mut config: WatcherConfig) -> Result<String, String>
                                         processed_fingerprints.insert(path.clone(), (size, mtime));
                                     }
 
+                                    // Mitigate log injection: sanitize CRLF from filenames recorded in logs and audit trails
+                                    let clean_fn = sanitize_log_str(&file_name);
+                                    let clean_rel = sanitize_log_str(&rel_path);
+                                    let clean_out = sanitize_log_str(&safe_out_filename);
+
                                     let audit_entry = WatcherAuditEntry {
                                         timestamp: current_iso_timestamp(),
-                                        original_file: file_name.clone(),
-                                        relative_path: rel_path.clone(),
-                                        encrypted_file: out_file_name.clone(),
+                                        original_file: clean_fn.clone(),
+                                        relative_path: clean_rel,
+                                        encrypted_file: clean_out.clone(),
                                         file_size: size,
                                         shred_applied: shredded,
                                         sha256_hash,
@@ -422,7 +460,7 @@ pub fn start_folder_watcher(mut config: WatcherConfig) -> Result<String, String>
                                         m.status.processed_count += 1;
                                         m.status.last_event = Some(format!(
                                             "Cifrado auto: '{}' -> '{}' ({} bytes)",
-                                            file_name, out_file_name, size
+                                            clean_fn, clean_out, size
                                         ));
                                         m.status.audit_log.push(audit_entry);
                                         if m.status.audit_log.len() > 1000 {
@@ -433,7 +471,7 @@ pub fn start_folder_watcher(mut config: WatcherConfig) -> Result<String, String>
                                     if os_notifications {
                                         notify_desktop(
                                             "MirageX // Archivo Cifrado",
-                                            &format!("'{}' cifrado con éxito como .wraith ({} KB)", file_name, size / 1024),
+                                            &format!("'{}' cifrado con éxito como .wraith ({} KB)", clean_fn, size / 1024),
                                         );
                                     }
                                 }
