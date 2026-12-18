@@ -329,6 +329,12 @@ pub fn start_folder_watcher(mut config: WatcherConfig) -> Result<String, String>
                         &format!("Sesión cerrada por inactividad tras {} minutos. Claves purgadas de RAM.", inactivity_minutes),
                     );
                 }
+                sentry::logger_warn!(
+                    miragex.domain = "watcher",
+                    miragex.operation = "auto_lock",
+                    miragex.watcher.inactivity_timeout_min = inactivity_minutes as u64,
+                    "Folder watcher auto-locked on inactivity; key material zeroized"
+                );
                 break;
             }
 
@@ -523,6 +529,16 @@ pub fn start_folder_watcher(mut config: WatcherConfig) -> Result<String, String>
     manager.status.inactivity_timeout_minutes = config.inactivity_timeout_minutes;
     manager.status.last_event = Some(format!("Vigilancia iniciada en '{}'", config.watch_dir));
 
+    sentry::logger_info!(
+        miragex.domain = "watcher",
+        miragex.operation = "start",
+        miragex.watcher.recursive = recursive,
+        miragex.watcher.name_fuzzing = name_fuzzing,
+        miragex.watcher.shred_source = shred_source,
+        miragex.watcher.inactivity_timeout_min = inactivity_minutes as u64,
+        "Folder watcher started"
+    );
+
     Ok(format!("Carpeta vigilada activada exitosamente en '{}'", config.watch_dir))
 }
 
@@ -541,6 +557,12 @@ pub fn stop_folder_watcher() -> Result<String, String> {
             let _ = th.join();
         }
     }
+
+    sentry::logger_info!(
+        miragex.domain = "watcher",
+        miragex.operation = "stop",
+        "Folder watcher stopped"
+    );
 
     Ok("Carpeta vigilada detenida con éxito.".into())
 }

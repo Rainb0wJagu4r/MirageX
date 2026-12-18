@@ -350,8 +350,28 @@ pub fn create_vault_cmd(
         None => PqcSuite::MlKem768,
     };
 
-    crate::vault::create_vault(&out_p, &sources, pwd_bytes, &kf_paths, suite)?;
-    Ok(out_p.to_string_lossy().to_string())
+    match crate::vault::create_vault(&out_p, &sources, pwd_bytes, &kf_paths, suite) {
+        Ok(vault_bytes) => {
+            sentry::logger_info!(
+                miragex.domain = "vault",
+                miragex.operation = "create",
+                miragex.crypto.suite = suite.name(),
+                miragex.vault.sources_count = sources.len() as u64,
+                miragex.vault.bytes = vault_bytes,
+                "Encrypted WRAITH vault created"
+            );
+            Ok(out_p.to_string_lossy().to_string())
+        }
+        Err(e) => {
+            sentry::logger_error!(
+                miragex.domain = "vault",
+                miragex.operation = "create",
+                miragex.crypto.suite = suite.name(),
+                "Failed to create encrypted WRAITH vault"
+            );
+            Err(e)
+        }
+    }
 }
 
 #[tauri::command]
@@ -373,7 +393,25 @@ pub fn open_vault_cmd(
     }
 
     let v_path = Path::new(&vault_path);
-    crate::vault::open_vault(v_path, pwd_bytes, &kf_paths)
+    match crate::vault::open_vault(v_path, pwd_bytes, &kf_paths) {
+        Ok(info) => {
+            sentry::logger_info!(
+                miragex.domain = "vault",
+                miragex.operation = "open",
+                miragex.vault.entry_count = info.entries.len() as u64,
+                "Encrypted WRAITH vault unlocked in memory"
+            );
+            Ok(info)
+        }
+        Err(e) => {
+            sentry::logger_warn!(
+                miragex.domain = "vault",
+                miragex.operation = "open",
+                "Failed to unlock WRAITH vault"
+            );
+            Err(e)
+        }
+    }
 }
 
 #[tauri::command]
@@ -604,6 +642,12 @@ pub fn encrypt_file_cmd(
     let total_encrypted = match total_encrypted_res {
         Ok(bytes) => bytes,
         Err(e) => {
+            sentry::logger_error!(
+                miragex.domain = "crypto",
+                miragex.operation = "encrypt",
+                miragex.crypto.suite = suite.name(),
+                "WRAITH file encryption stream failed"
+            );
             let storage = LocalStorageAdapter::new();
             let _ = storage.shred_file_with_mode(&tmp_out_path, 1, crate::storage::ShredMode::Hdd);
             return Err(e.to_string());
@@ -612,6 +656,12 @@ pub fn encrypt_file_cmd(
 
     // fsync before rename to guarantee data durability (MXA-11)
     if let Err(e) = tmp_file.sync_all() {
+        sentry::logger_error!(
+            miragex.domain = "crypto",
+            miragex.operation = "encrypt",
+            miragex.crypto.suite = suite.name(),
+            "Failed to fsync temporary encrypted file"
+        );
         let storage = LocalStorageAdapter::new();
         let _ = storage.shred_file_with_mode(&tmp_out_path, 1, crate::storage::ShredMode::Hdd);
         return Err(format!("Failed to fsync temporary encrypted file: {}", e));
@@ -622,6 +672,12 @@ pub fn encrypt_file_cmd(
 
     // Atomic commit (with EXDEV cross-device fallback)
     if let Err(e) = commit_file_atomic(&tmp_out_path, &out_p) {
+        sentry::logger_error!(
+            miragex.domain = "crypto",
+            miragex.operation = "encrypt",
+            miragex.crypto.suite = suite.name(),
+            "Failed to atomically commit encrypted WRAITH container"
+        );
         let storage = LocalStorageAdapter::new();
         let _ = storage.shred_file_with_mode(&tmp_out_path, 1, crate::storage::ShredMode::Hdd);
         return Err(format!("Failed to commit encrypted file: {}", e));
@@ -638,6 +694,12 @@ pub fn encrypt_file_cmd(
         // Surface failures loudly: the user explicitly requested secure deletion
         // (AUDIT.md L5)
         storage.shred_file_with_mode(in_p, passes, mode).map_err(|e| {
+            sentry::logger_error!(
+                miragex.domain = "storage",
+                miragex.operation = "shred",
+                miragex.storage.passes = passes as u64,
+                "Encryption succeeded, but source file shredding failed"
+            );
             format!("Encryption succeeded, but failed to securely shred the source file: {}", e)
         })?;
     }
@@ -647,6 +709,19 @@ pub fn encrypt_file_cmd(
     } else {
         1
     };
+
+    sentry::logger_info!(
+        miragex.domain = "crypto",
+        miragex.operation = "encrypt",
+        miragex.crypto.suite = suite.name(),
+        miragex.crypto.chunks = chunks_count,
+        miragex.crypto.original_bytes = total_encrypted,
+        miragex.crypto.encrypted_bytes = out_meta.size,
+        miragex.crypto.name_fuzzed = was_name_fuzzed,
+        miragex.crypto.shred_source = shred_source,
+        miragex.duration_ms = elapsed as u64,
+        "WRAITH file encryption completed"
+    );
 
     Ok(EncryptionResult {
         success: true,
@@ -730,6 +805,11 @@ pub fn decrypt_file_cmd(
     let manifest = match decrypt_res {
         Ok(m) => m,
         Err(e) => {
+            sentry::logger_warn!(
+                miragex.domain = "crypto",
+                miragex.operation = "decrypt",
+                "WRAITH file decryption or integrity verification failed"
+            );
             // Decryption or integrity check failed: securely wipe temporary file with shredder
             let storage = LocalStorageAdapter::new();
             let _ = storage.shred_file_with_mode(&tmp_out_path, 1, crate::storage::ShredMode::Hdd);
@@ -739,6 +819,11 @@ pub fn decrypt_file_cmd(
 
     // fsync before rename to guarantee data durability (MXA-11)
     if let Err(e) = tmp_file.sync_all() {
+        sentry::logger_error!(
+            miragex.domain = "crypto",
+            miragex.operation = "decrypt",
+            "Failed to fsync temporary decrypted file"
+        );
         let storage = LocalStorageAdapter::new();
         let _ = storage.shred_file_with_mode(&tmp_out_path, 1, crate::storage::ShredMode::Hdd);
         return Err(format!("Failed to fsync temporary decrypted file: {}", e));
@@ -759,6 +844,11 @@ pub fn decrypt_file_cmd(
 
     // Commit decrypted file atomically (with EXDEV fallback)
     if let Err(e) = commit_file_atomic(&tmp_out_path, &out_p) {
+        sentry::logger_error!(
+            miragex.domain = "crypto",
+            miragex.operation = "decrypt",
+            "Failed to save decrypted file atomically"
+        );
         let storage = LocalStorageAdapter::new();
         let _ = storage.shred_file_with_mode(&tmp_out_path, 1, crate::storage::ShredMode::Hdd);
         return Err(format!("Failed to save decrypted file: {}", e));
@@ -774,9 +864,24 @@ pub fn decrypt_file_cmd(
         // Surface failures loudly: the user explicitly requested secure deletion
         // (AUDIT.md L5)
         storage.shred_file_with_mode(in_p, passes, mode).map_err(|e| {
+            sentry::logger_error!(
+                miragex.domain = "storage",
+                miragex.operation = "shred",
+                miragex.storage.passes = passes as u64,
+                "Decryption succeeded, but container shredding failed"
+            );
             format!("Decryption succeeded, but failed to securely shred the container: {}", e)
         })?;
     }
+
+    sentry::logger_info!(
+        miragex.domain = "crypto",
+        miragex.operation = "decrypt",
+        miragex.crypto.restored_bytes = manifest.original_size,
+        miragex.crypto.shred_source = shred_source,
+        miragex.duration_ms = elapsed as u64,
+        "WRAITH file decryption verified"
+    );
 
     Ok(DecryptionResult {
         success: true,

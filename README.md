@@ -10,6 +10,8 @@
 [![NIST SP 800-22](https://img.shields.io/badge/NIST%20SP%20800--22-PASS-brightgreen.svg)](https://github.com/Rainb0wJagu4r/PROJECT-MIRAGE-NIST-Analyze-results)
 [![Security Audit v3](https://img.shields.io/badge/Audit%20Report-v3%20(100%25%20Remediated)-brightgreen.svg)](SECURITY_AUDIT_REPORT_V3.md)
 [![Tauri 2.0](https://img.shields.io/badge/Tauri-v2.0-blue.svg)](https://tauri.app/)
+[![Sentry](https://img.shields.io/badge/Sentry-Crash%20%26%20Logs%20Monitoring-362D59?logo=sentry&logoColor=white)](https://sentry.io/)
+[![Datadog](https://img.shields.io/badge/Datadog-Code%20Security%20(SAST%20%2F%20SCA)-632CA6?logo=datadog&logoColor=white)](https://www.datadoghq.com/)
 [![License](https://img.shields.io/badge/License-Apache%202.0%20%2F%20MIT-blue.svg)](LICENSE)
 
 <br/>
@@ -38,6 +40,7 @@
 > - **NIST FIPS 203 Cryptographic Library Notice:** Post-quantum encapsulation is powered by the RustCrypto `ml-kem` implementation (FIPS 203 standard, published August 2024). While mathematically compliant with NIST specifications, it has not undergone formal CMVP hardware module certification; community code reviews and third-party penetration tests are actively encouraged.
 > - **NIST SP 800-22 Statistical Audit:** The entropy and pseudorandomness of **MirageX Ultra (ML-KEM-1024 / Level 5 PQC)** WRAITH v4 envelopes have been audited across random binary, structured text, and all-zeroes payloads. All tests passed with zero correlation: [PROJECT-MIRAGE-NIST-Analyze-results](https://github.com/Rainb0wJagu4r/PROJECT-MIRAGE-NIST-Analyze-results).
 > - **Open to Audits:** We welcome open cryptographic audits and code reviews to help us continue learning, developing, and contributing to post-quantum cybersecurity.
+> - **Continuous Security & Telemetry (Sentry + Datadog):** We are currently integrating **Sentry** (privacy-first crash reporting & structured backend logging with `send_default_pii: false`) and **Datadog Code Security** (continuous SAST & dependency SCA scanning) to continuously inspect and harden the codebase. Please bear with us and be patient while we work through and resolve any findings or issues detected during this rollout.
 
 ---
 
