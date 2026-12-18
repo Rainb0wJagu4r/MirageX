@@ -161,6 +161,14 @@ pub async fn check_app_update_cmd(app: AppHandle) -> Result<UpdateCheckResult, S
         Ok(updater) => {
             match updater.check().await {
                 Ok(Some(update)) => {
+                    sentry::logger_info!(
+                        miragex.domain = "updater",
+                        miragex.operation = "check",
+                        miragex.updater.has_update = true,
+                        miragex.updater.current_version = current_version.as_str(),
+                        miragex.updater.target_version = update.version.as_str(),
+                        "App update available"
+                    );
                     Ok(UpdateCheckResult {
                         has_update: true,
                         current_version,
@@ -187,6 +195,13 @@ pub async fn check_app_update_cmd(app: AppHandle) -> Result<UpdateCheckResult, S
                 }
                 Err(e) => {
                     let is_newer = latest_changelog_ver != current_version;
+                    sentry::logger_warn!(
+                        miragex.domain = "updater",
+                        miragex.operation = "check",
+                        miragex.updater.fallback_available = is_newer,
+                        miragex.error.message = e.to_string(),
+                        "Upstream updater check failed"
+                    );
                     Ok(UpdateCheckResult {
                         has_update: is_newer,
                         current_version: current_version.clone(),

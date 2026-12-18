@@ -55,6 +55,46 @@ fn register_windows_file_association() {}
 fn main() {
     disable_core_dumps();
 
+    // Ensure the ring TLS crypto provider is installed before Sentry or Tauri updater initialize reqwest
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
+    let mut sentry_options = sentry::ClientOptions::default();
+    sentry_options.release = sentry::release_name!();
+    sentry_options.environment = Some(
+        if cfg!(debug_assertions) {
+            "development"
+        } else {
+            "production"
+        }
+        .into(),
+    );
+    sentry_options.send_default_pii = false;
+    sentry_options.server_name = Some("anonymous-client".into());
+    sentry_options.before_send_log = Some(std::sync::Arc::new(|mut log| {
+        if log.level == sentry::protocol::LogLevel::Trace {
+            return None;
+        }
+        if !cfg!(debug_assertions) && log.level == sentry::protocol::LogLevel::Debug {
+            return None;
+        }
+        // Scrub machine address and any potentially sensitive attribute keys
+        log.attributes.remove("server.address");
+        log.attributes.retain(|k, _| {
+            let lower = k.to_ascii_lowercase();
+            !lower.contains("password")
+                && !lower.contains("passphrase")
+                && !lower.contains("secret")
+                && !lower.contains("token")
+                && !lower.contains("keyfile")
+        });
+        Some(log)
+    }));
+
+    let _sentry_guard = sentry::init((
+        "https://0463c736c35e8a3e21aa149c0bbc648a@o4512574680006656.ingest.de.sentry.io/4512574721425488",
+        sentry_options,
+    ));
+
     // Run registry and integration setup asynchronously in background (0ms startup latency)
     std::thread::spawn(|| {
         register_windows_file_association();
@@ -63,8 +103,25 @@ fn main() {
 
     // Check if running from CLI
     if run_cli() {
+        sentry::logger_info!(
+            miragex.domain = "app",
+            miragex.mode = "cli",
+            miragex.version = env!("CARGO_PKG_VERSION"),
+            miragex.os = std::env::consts::OS,
+            miragex.arch = std::env::consts::ARCH,
+            "MirageX CLI execution completed"
+        );
         return;
     }
+
+    sentry::logger_info!(
+        miragex.domain = "app",
+        miragex.mode = "gui",
+        miragex.version = env!("CARGO_PKG_VERSION"),
+        miragex.os = std::env::consts::OS,
+        miragex.arch = std::env::consts::ARCH,
+        "Launching MirageX Desktop GUI"
+    );
 
     // Otherwise launch native Tauri GUI with Single Instance support
     tauri::Builder::default()

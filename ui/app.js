@@ -1246,7 +1246,9 @@ function setupEntropyRadar() {
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    points.push({ x, y, alpha: 1.0, r: Math.random() * 3 + 2 });
+    const randArr = new Uint32Array(1);
+    crypto.getRandomValues(randArr);
+    points.push({ x, y, alpha: 1.0, r: (randArr[0] / 0xffffffff) * 3 + 2 });
     if (points.length > 50) points.shift();
 
     if (collectedEntropyBytes.length < 256) {
@@ -2101,14 +2103,39 @@ function setupEncryptBackupMode() {
       showToast(`¡Restauración exitosa! ${res.restored_files} archivos restaurados.`, 'success');
       const resultBox = document.getElementById('decrypt-result-box');
       if (resultBox) {
-        resultBox.innerHTML = `
-          <div class="result-box success" style="margin-top: 10px;">
-            <div style="font-weight: 800; color: #4ade80; margin-bottom: 6px;">✓ RESTAURACIÓN DE RESPALDO COMPLETA</div>
-            <div>• <strong>Archivos reconstruidos:</strong> ${res.restored_files}</div>
-            <div>• <strong>Bytes verificados con SHA-256:</strong> ${formatBytes(res.restored_bytes)}</div>
-            <div>• <strong>Destino:</strong> <code>${res.restore_dir}</code></div>
-          </div>
-        `;
+        resultBox.textContent = '';
+        const box = document.createElement('div');
+        box.className = 'result-box success';
+        box.style.marginTop = '10px';
+
+        const heading = document.createElement('div');
+        heading.style.fontWeight = '800';
+        heading.style.color = '#4ade80';
+        heading.style.marginBottom = '6px';
+        heading.textContent = '✓ RESTAURACIÓN DE RESPALDO COMPLETA';
+        box.appendChild(heading);
+
+        const row1 = document.createElement('div');
+        const b1 = document.createElement('strong');
+        b1.textContent = 'Archivos reconstruidos: ';
+        row1.append('• ', b1, String(res.restored_files));
+        box.appendChild(row1);
+
+        const row2 = document.createElement('div');
+        const b2 = document.createElement('strong');
+        b2.textContent = 'Bytes verificados con SHA-256: ';
+        row2.append('• ', b2, formatBytes(res.restored_bytes));
+        box.appendChild(row2);
+
+        const row3 = document.createElement('div');
+        const b3 = document.createElement('strong');
+        b3.textContent = 'Destino: ';
+        const code = document.createElement('code');
+        code.textContent = String(res.restore_dir ?? '');
+        row3.append('• ', b3, code);
+        box.appendChild(row3);
+
+        resultBox.appendChild(box);
       }
     } catch (e) {
       showToast(`Error restaurando respaldo: ${e}`, 'error');
