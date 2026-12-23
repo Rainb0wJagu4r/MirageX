@@ -30,6 +30,7 @@ jobs:
             args: '--target x86_64-unknown-linux-gnu'
 
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -62,8 +63,14 @@ jobs:
           openssl pkcs12 -export -legacy \
             -in /tmp/dev.crt -inkey /tmp/dev.key \
             -out /tmp/dev.p12 -password pass:miragex
-          security import /tmp/dev.p12 -k ~/Library/Keychains/login.keychain-db -P miragex -A
-          security add-trusted-cert -p codeSign -k ~/Library/Keychains/login.keychain-db /tmp/dev.crt
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASS="miragex-ci"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import /tmp/dev.p12 -k "$KEYCHAIN_PATH" -P miragex -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" ~/Library/Keychains/login.keychain-db
           rm -f /tmp/dev.key /tmp/dev.crt /tmp/dev.p12
 
       - name: Build Tauri App & Bundles
