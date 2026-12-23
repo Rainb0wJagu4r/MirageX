@@ -1,39 +1,39 @@
 {
-  "version": "4.1.1",
-  "notes": "MirageX v4.1.1 — Vigilante Loop Fix, Name Fuzzing por Defecto, Keyfiles & Selector Bilingüe\n\n- 👁️ Fix crítico en Vigilante: prevención de bucle infinito cuando origen y destino coinciden.\n- 🛡️ Name Fuzzing activo por defecto en Vigilante: anonimización criptográfica ([sha256].wraith).\n- 🔑 Generador de Keyfiles integrado en Vigilante con radar de entropía física.\n- 🌐 Selector bilingüe en HUD: Español (🇲🇽) e Inglés (🇺🇸).\n- 🧹 Purga de referencias a VeraCrypt y Arcanum en Vigilante.\n- 🚀 Actualizador resiliente con botón de descarga directa de instaladores oficiales.",
-  "pub_date": "2026-10-20T22:30:00Z",
+  "version": "4.2.0",
+  "notes": "MirageX v4.2.0 — Quantum Microchip Branding, Cyber-Boot, Sentry Telemetry & Datadog Security Hardening\n\n- 🎨 Nuevo logo cuántico, icono squircle para macOS y pantalla de arranque Cyber-Boot.\n- 🌿 Modo dual Claro/Oscuro (Botanical Zen & Obsidian Emerald Glow) con vista de cifrado centrada.\n- 🛡️ Endurecimiento SAST y SCA (Tauri 2.13.0, glib 0.22.11, zip 9.9.0, serde_json 1.0.157, sanitización XSS/CMDI/Path Traversal).\n- 👁️ Corrección de deadlock y polling en Vigilante.\n- 📡 Integración de Sentry (crashes y logs estructurados con send_default_pii: false).",
+  "pub_date": "2026-12-23T03:15:00Z",
   "platforms": {
     "darwin-aarch64": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/MirageX_4.1.1_aarch64.dmg"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/MirageX_4.2.0_aarch64.dmg"
     },
     "darwin-aarch64-app": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/MirageX_4.1.1_aarch64.dmg"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/MirageX_4.2.0_aarch64.dmg"
     },
     "darwin-x86_64": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/MirageX_4.1.1_x64.dmg"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/MirageX_4.2.0_x64.dmg"
     },
     "darwin-x86_64-app": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/MirageX_4.1.1_x64.dmg"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/MirageX_4.2.0_x64.dmg"
     },
     "windows-x86_64": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/MirageX_4.1.1_x64-setup.exe"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/MirageX_4.2.0_x64-setup.exe"
     },
     "windows-x86_64-nsis": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/MirageX_4.1.1_x64-setup.exe"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/MirageX_4.2.0_x64-setup.exe"
     },
     "windows-x86_64-msi": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/MirageX_4.1.1_x64_en-US.msi"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/MirageX_4.2.0_x64_en-US.msi"
     },
     "linux-x86_64": {
       "signature": "",
-      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.1.1/miragex"
+      "url": "https://github.com/Rainb0wJagu4r/MirageX/releases/download/v4.2.0/miragex"
     }
   }
 }
