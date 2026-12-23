@@ -37,10 +37,27 @@ pub struct UpdateProgress {
 pub fn get_changelog_entries() -> Vec<ChangelogEntry> {
     vec![
         ChangelogEntry {
+            version: "v4.2.0".to_string(),
+            title: "Quantum Microchip Branding, Cyber-Boot, Sentry Telemetry & Security Hardening".to_string(),
+            date: "22 de Diciembre, 2026".to_string(),
+            is_current: true,
+            highlights: vec![
+                "🎨 Nuevo logo cuántico, icono squircle para macOS y pantalla de arranque Tech Cyber-Boot de 3s.".to_string(),
+                "🛡️ Endurecimiento integral SAST y SCA: actualización de Tauri 2.13.0, glib 0.22.11, zip 9.9.0 y serde_json 1.0.157.".to_string(),
+                "📡 Telemetría de crashes y logs estructurados con Sentry (send_default_pii: false y sanitización de atributos).".to_string(),
+                "👁️ Eliminación de deadlock en el hilo del Vigilante y mejoras de sanitización en frontend y comandos.".to_string(),
+            ],
+            security_notes: vec![
+                "Remediación de vulnerabilidades SCA (zip, glib, cookie, rustls-webpki, serde_json) y SAST (CMDI, Path Traversal, Log Injection, XSS).".to_string(),
+                "Cero PII ni secretos en telemetría de Sentry mediante before_send_log y server_name anonimizado.".to_string(),
+            ],
+            raw_markdown: "### MirageX v4.2.0\n- Nuevo logo cuántico y pantalla Cyber-Boot.\n- Endurecimiento SAST y SCA (Tauri 2.13.0, glib 0.22.11, zip 9.9.0, serde_json 1.0.157).\n- Integración de Sentry con logs estructurados sin PII.\n- Fix de deadlock en Vigilante.".to_string(),
+        },
+        ChangelogEntry {
             version: "v4.1.1".to_string(),
             title: "Vigilante Loop Fix, Name Fuzzing por Defecto, Keyfiles & Selector Bilingüe".to_string(),
             date: "20 de Octubre, 2026".to_string(),
-            is_current: true,
+            is_current: false,
             highlights: vec![
                 "🌿 Rediseño Visual Completo (Botanical Zen & Obsidian Emerald Glow): motor dual de temas Claro y Oscuro con gradiente verde ambiental y persistencia.".to_string(),
                 "📐 Vista de Cifrado Ancha (2 Columnas Horizontales): contenedor expandido a 980px con separación paralela de origen de archivo y controles criptográficos.".to_string(),
