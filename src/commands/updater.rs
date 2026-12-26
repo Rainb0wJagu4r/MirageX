@@ -194,7 +194,7 @@ pub async fn check_app_update_cmd(app: AppHandle) -> Result<UpdateCheckResult, S
                         release_notes: update.body.unwrap_or_else(|| "Nuevas mejoras de seguridad y correcciones incluidas en esta versión.".to_string()),
                         changelog_history: history,
                         error: None,
-                        download_url: Some(platform_installer),
+                        download_url: Some(update.download_url.to_string()),
                     })
                 }
                 Ok(None) => {
